@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Meta Quest 3 — WebXR Explorer Lab</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="webgl-container" aria-label="3D WebXR Сцена"></div>
+
+  <!-- Top Navigation & Session Bar -->
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-badge">Q3</div>
+      <div>
+        <h1 data-i18n="appTitle">Meta Quest 3 WebXR Лаборатория</h1>
+        <p class="subtitle" data-i18n="appSubtitle">Интерактивно изследване на VR, Mixed Reality, Hand Tracking и Spatial Audio</p>
+      </div>
+    </div>
+
+    <div class="session-controls">
+      <div id="xr-status-pill" class="status-pill status-checking">
+        <span class="dot"></span>
+        <span id="xr-status-text" data-i18n="checkingXR">Проверка на WebXR...</span>
+      </div>
+      <button id="btn-enter-vr" class="btn btn-primary" disabled>
+        <span class="btn-icon">🥽</span>
+        <span data-i18n="enterVR">Влез във VR</span>
+      </button>
+      <button id="btn-enter-ar" class="btn btn-accent" disabled>
+        <span class="btn-icon">🌐</span>
+        <span data-i18n="enterMR">Mixed Reality (Passthrough)</span>
+      </button>
+      <button id="btn-lang-toggle" class="btn btn-ghost" title="Switch Language">BG / EN</button>
+      <button id="btn-toggle-hud" class="btn btn-ghost" data-i18n="hidePanel">Скрий панела</button>
+    </div>
+  </header>
+
+  <!-- Main Side Control Panel -->
+  <aside id="control-panel" class="side-panel glass">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="labs" data-i18n="tabLabs">Лаборатории</button>
+      <button class="tab" data-tab="capabilities" data-i18n="tabCaps">Възможности</button>
+      <button class="tab" data-tab="quest-guide" data-i18n="tabGuide">Quest 3 Гид</button>
+    </nav>
+
+    <!-- Tab 1: Interactive Labs -->
+    <section id="tab-labs" class="tab-content active">
+      <div class="lab-grid">
+        <button class="lab-card active" data-lab="sandbox">
+          <div class="lab-title">1. VR Пясъчник &amp; Хаптика</div>
+          <div class="lab-desc">6DoF контролери, хващане/хвърляне, телепорт и вибрация</div>
+        </button>
+        <button class="lab-card" data-lab="mr">
+          <div class="lab-title">2. Mixed Reality (Passthrough)</div>
+          <div class="lab-desc">Hit-Test поставяне, Room Planes &amp; Mesh сканиране</div>
+        </button>
+        <button class="lab-card" data-lab="hands">
+          <div class="lab-title">3. Hand Tracking (25 стави)</div>
+          <div class="lab-desc">Скелет на ръцете, Pinch жест и 3D рисуване</div>
+        </button>
+        <button class="lab-card" data-lab="audio">
+          <div class="lab-title">4. Spatial Audio &amp; 3D UI</div>
+          <div class="lab-desc">HRTF 3D позиционен звук и интерактивен VR панел</div>
+        </button>
+        <button class="lab-card" data-lab="perf">
+          <div class="lab-title">5. Quest 3 Дисплей &amp; FPS</div>
+          <div class="lab-desc">72/90/120 Hz опресняване, Fixed Foveation и телеметрия</div>
+        </button>
+      </div>
+
+      <!-- Active Lab Contextual Controls -->
+      <div class="lab-controls-box">
+        <h3 id="active-lab-heading">Управление на сцената</h3>
+
+        <div id="controls-sandbox" class="lab-subcontrols active">
+          <div class="btn-row">
+            <button id="btn-spawn-cube" class="btn btn-sm">➕ Нов куб</button>
+            <button id="btn-spawn-prism" class="btn btn-sm">💎 Нова призма</button>
+            <button id="btn-reset-objects" class="btn btn-sm">♻️ Нулирай</button>
+          </div>
+          <div class="btn-row">
+            <button id="btn-test-haptics" class="btn btn-sm btn-accent">📳 Тест хаптика</button>
+            <button id="btn-toggle-gravity" class="btn btn-sm">🪐 Гравитация: <span id="gravity-state">ВКЛ</span></button>
+          </div>
+          <p class="hint">На десктоп: влачете с мишката за въртене, кликнете обект за хващане/импулс, WASD за движение. В Quest 3: Trigger/Grip за хващане, джойстик за телепорт и завъртане.</p>
+        </div>
+
+        <div id="controls-mr" class="lab-subcontrols">
+          <div class="btn-row">
+            <button id="btn-place-mr-object" class="btn btn-sm btn-accent">📍 Постави холограма</button>
+            <button id="btn-toggle-sim-passthrough" class="btn btn-sm">🏠 Симулирана стая: <span id="sim-room-state">ВКЛ</span></button>
+          </div>
+          <div class="select-row">
+            <label for="mr-asset-type">Обект за поставяне:</label>
+            <select id="mr-asset-type">
+              <option value="monolith">Quest 3 Холограмен монолит</option>
+              <option value="lamp">Енергийна лампа</option>
+              <option value="portal">MR Пространствен портал</option>
+            </select>
+          </div>
+          <p class="hint">В Quest 3 натиснете „Mixed Reality (Passthrough)“ за цветна камера от реалната стая, автоматично засичане на повърхности (Planes/Meshes) и Hit-Test.</p>
+        </div>
+
+        <div id="controls-hands" class="lab-subcontrols">
+          <div class="btn-row">
+            <button id="btn-toggle-demo-hand" class="btn btn-sm btn-accent">🖐️ Демо 25-ставна ръка: <span id="demo-hand-state">ВКЛ</span></button>
+            <button id="btn-trigger-demo-pinch" class="btn btn-sm">🤏 Симулирай Pinch</button>
+            <button id="btn-clear-ribbons" class="btn btn-sm">🧹 Изчисти линиите</button>
+          </div>
+          <p class="hint">В Quest 3 оставете контролерите на масата — WebXR <code>hand-tracking</code> следи 25 стави на всяка ръка. Допрете палец и показалец (Pinch), за да рисувате 3D светлинни ленти.</p>
+        </div>
+
+        <div id="controls-audio" class="lab-subcontrols">
+          <div class="btn-row">
+            <button id="btn-toggle-audio" class="btn btn-sm btn-accent">🔊 Spatial Audio: <span id="audio-state">ИЗКЛ</span></button>
+            <button id="btn-orbit-sound" class="btn btn-sm">🌀 Орбита на звука: <span id="orbit-sound-state">ВКЛ</span></button>
+          </div>
+          <div class="slider-row">
+            <label for="audio-freq">Тон (Hz): <span id="audio-freq-val">220</span></label>
+            <input id="audio-freq" type="range" min="110" max="660" value="220" step="10" />
+          </div>
+          <p class="hint">Използвайте слушалки или вградените говорители на Quest 3. Web Audio HRTF симулира посока и разстояние в 3D пространството.</p>
+        </div>
+
+        <div id="controls-perf" class="lab-subcontrols">
+          <div class="slider-row">
+            <label for="foveation-slider">Fixed Foveation: <span id="foveation-val">0.5</span></label>
+            <input id="foveation-slider" type="range" min="0" max="1" step="0.1" value="0.5" />
+          </div>
+          <div class="select-row">
+            <label for="refresh-rate-select">Целева честота (Quest 3):</label>
+            <select id="refresh-rate-select">
+              <option value="72">72 Hz (Стандарт)</option>
+              <option value="90" selected>90 Hz (Плавно VR)</option>
+              <option value="120">120 Hz (Макс Quest 3)</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="btn-stress-test" class="btn btn-sm">⚡ Натоварване: <span id="stress-state">Ниско</span></button>
+          </div>
+          <div class="perf-metrics">
+            <div><span>FPS:</span> <strong id="metric-fps">--</strong></div>
+            <div><span>Frame Time:</span> <strong id="metric-ft">-- ms</strong></div>
+            <div><span>Draw Calls:</span> <strong id="metric-calls">--</strong></div>
+            <div><span>Triangles:</span> <strong id="metric-tris">--</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Box -->
+      <div class="telemetry-box">
+        <h3>Телеметрия на живо</h3>
+        <div class="telemetry-grid">
+          <div><span>Сесия:</span> <strong id="tel-session">Desktop Preview</strong></div>
+          <div><span>Контролери / Ръце:</span> <strong id="tel-inputs">0</strong></div>
+          <div><span>Засечени равнини:</span> <strong id="tel-planes">0</strong></div>
+          <div><span>3D Meshes:</span> <strong id="tel-meshes">0</strong></div>
+          <div><span>Последно събитие:</span> <strong id="tel-event">Готово</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: WebXR Capabilities Matrix -->
+    <section id="tab-capabilities" class="tab-content">
+      <div class="cap-header">
+        <p class="hint">Реална проверка на текущия браузър чрез <code>navigator.xr</code> + справочник за хардуера на Meta Quest 3.</p>
+        <button id="btn-reprobe-xr" class="btn btn-sm">🔄 Провери отново</button>
+      </div>
+      <div id="capabilities-list" class="capabilities-list">
+        <!-- Populated dynamically by xr-diagnostics.js -->
+      </div>
+    </section>
+
+    <!-- Tab 3: Meta Quest 3 Setup Guide -->
+    <section id="tab-quest-guide" class="tab-content">
+      <div class="guide-block">
+        <h3>Как да тествате на реален Meta Quest 3</h3>
+        <ol>
+          <li><strong>HTTPS е задължителен:</strong> WebXR работи само в защитен контекст (<code>https://</code> или <code>http://localhost</code>).</li>
+          <li><strong>Вариант А (Най-лесен с USB кабел + ADB):</strong>
+            Включете Developer Mode на Quest 3, свържете го с USB и изпълнете:<br />
+            <code>adb reverse tcp:8080 tcp:8080</code><br />
+            След това в Meta Quest Browser отворете <code>http://localhost:8080</code>.
+          </li>
+          <li><strong>Вариант Б (Безжично по Wi-Fi с HTTPS):</strong>
+            Стартирайте включения скрипт <code>./serve.ps1</code>, който пуска локален HTTPS сървър на порт <code>8443</code>. В Quest Browser отворете <code>https://&lt;IP-на-компютъра&gt;:8443</code> и приемете локалния сертификат.
+          </li>
+          <li><strong>Вариант В (Онлайн хостинг):</strong>
+            Качете папката <code>webxr-quest3-explorer</code> в GitHub Pages, Netlify, Vercel или Cloudflare Pages и отворете URL адреса директно в Meta Quest Browser.
+          </li>
+        </ol>
+        <h3>Специфични Quest 3 функции в това приложение</h3>
+        <ul>
+          <li><code>immersive-ar</code> — цветен Passthrough вместо черна VR среда.</li>
+          <li><code>hand-tracking</code> — 25 стави на ръка без контролери.</li>
+          <li><code>plane-detection</code> &amp; <code>mesh-detection</code> — четене на стаята от Space Setup.</li>
+          <li><code>hit-test</code> — поставяне на обекти върху реални маси и подове.</li>
+          <li><code>updateTargetFrameRate</code> &amp; <code>fixedFoveation</code> — 90/120 Hz и фовеирано рендиране.</li>
+        </ul>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
